@@ -377,9 +377,11 @@
   document.head.appendChild(style);
 
   var justOpened = false;
+  var qmOpenedAt = 0; // when the modal opened, to spot forms filled instantly by bots
 
   function openModal() {
     justOpened = true;
+    qmOpenedAt = Date.now();
     modal.classList.add('open');
     document.body.style.overflow = 'hidden';
     if (!_gmapStarted) {
@@ -458,6 +460,7 @@
     try {
       const formData = new FormData(form);
       const data = Object.fromEntries(formData.entries());
+      if (qmOpenedAt) data.fill_ms = Date.now() - qmOpenedAt;
 
       // Send via Netlify function (business notification + auto-reply)
       const res = await fetch('/.netlify/functions/send-quote', {

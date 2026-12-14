@@ -76,6 +76,22 @@ exports.handler = async function (event) {
     return dropAsSpam('invalid-phone', `${emailNorm} / ${phoneNorm}`);
   }
 
+  // 4) Fake "555" numbers — bots use them, e.g. (615) 555-0123. No real
+  //    customer has a 555 area code or exchange.
+  const phone10 = phoneNorm.length === 11 ? phoneNorm.slice(1) : phoneNorm;
+  if (phone10.slice(0, 3) === '555' || phone10.slice(3, 6) === '555') {
+    return dropAsSpam('fake-555-phone', `${emailNorm} / ${phoneNorm}`);
+  }
+
+  // 5) Filled too fast — the quote modal sends how long it was open (fill_ms).
+  //    Nobody types name, email, phone, service and address in under 3 seconds;
+  //    bots do. Requests without fill_ms (contact form, older cached script)
+  //    are not affected.
+  const fillMs = Number(data.fill_ms);
+  if (data.fill_ms !== undefined && Number.isFinite(fillMs) && fillMs < 3000) {
+    return dropAsSpam(`too-fast-${Math.round(fillMs)}ms`, emailNorm);
+  }
+
   // ── Honeypot: hidden field real users never fill. Bots fill everything. ─────
   // If it has any value, silently drop (don't tell the bot it was caught).
   if (String(data.company || data.website || '').trim() !== '') {

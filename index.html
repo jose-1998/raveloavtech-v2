@@ -522,7 +522,8 @@
 })();
 </script>
 <!-- Hidden form so Netlify detects fields at build time -->
-<form name="quote-request" data-netlify="true" hidden aria-hidden="true">
+<form name="quote-request" data-netlify="true" netlify-honeypot="bot-field" hidden aria-hidden="true">
+  <input name="bot-field" />
   <input name="first_name" /><input name="last_name" />
   <input name="email" /><input name="phone" />
   <input name="service" /><input name="address" /><input name="message" />
