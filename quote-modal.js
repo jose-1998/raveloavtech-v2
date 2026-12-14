@@ -379,7 +379,7 @@
   // ── Cloudflare Turnstile (bot check) ────────────────────────────────────
   // Off while TURNSTILE_SITE_KEY is empty. The site key is public; the secret
   // key lives only in the Netlify env var TURNSTILE_SECRET_KEY (send-quote).
-  const TURNSTILE_SITE_KEY = '';
+  const TURNSTILE_SITE_KEY = '0x4AAAAAAGuZvaRxOnQkPOjN';
 
   function loadTurnstile(cb) {
     if (window.turnstile) { cb(); return; }
@@ -407,7 +407,12 @@
     slot.style.margin = '18px 0 6px';
     formEl.insertBefore(slot, formEl.querySelector('button[type="submit"]'));
     loadTurnstile(function () {
-      formEl.__tsId = window.turnstile.render(slot, { sitekey: TURNSTILE_SITE_KEY, theme: 'auto' });
+      formEl.__tsId = window.turnstile.render(slot, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: 'auto',
+        // If the check can't load (bad key, blocked script), don't trap the visitor.
+        'error-callback': function (code) { formEl.__tsFailed = true; console.warn('Turnstile error', code); return true; }
+      });
     });
   }
 
@@ -419,6 +424,7 @@
   // True when the check is on but hasn't finished yet (shows a message).
   window.turnstilePending = function (formEl, statusEl) {
     if (!TURNSTILE_SITE_KEY || !formEl || !formEl.querySelector('.cf-ts-slot')) return false;
+    if (formEl.__tsFailed) return false;
     var tok = formEl.querySelector('[name="cf-turnstile-response"]');
     if (tok && tok.value) return false;
     if (statusEl) {
