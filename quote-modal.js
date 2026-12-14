@@ -379,7 +379,7 @@
   // ── Cloudflare Turnstile (bot check) ────────────────────────────────────
   // Off while TURNSTILE_SITE_KEY is empty. The site key is public; the secret
   // key lives only in the Netlify env var TURNSTILE_SECRET_KEY (send-quote).
-  const TURNSTILE_SITE_KEY = '0x4AAAAAAGuZvaRxOnQkPOjN';
+  const TURNSTILE_SITE_KEY = '0x4AAAAAAGuZvaRx0nQkP0jN';
 
   function loadTurnstile(cb) {
     if (window.turnstile) { cb(); return; }
