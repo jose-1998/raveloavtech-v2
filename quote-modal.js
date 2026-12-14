@@ -376,12 +376,66 @@
   `;
   document.head.appendChild(style);
 
+  // ── Cloudflare Turnstile (bot check) ────────────────────────────────────
+  // Off while TURNSTILE_SITE_KEY is empty. The site key is public; the secret
+  // key lives only in the Netlify env var TURNSTILE_SECRET_KEY (send-quote).
+  const TURNSTILE_SITE_KEY = '';
+
+  function loadTurnstile(cb) {
+    if (window.turnstile) { cb(); return; }
+    window.__tsCbs = window.__tsCbs || [];
+    window.__tsCbs.push(cb);
+    if (document.getElementById('cf-turnstile-script')) return;
+    window.__onTurnstileLoad = function () {
+      var cbs = window.__tsCbs || []; window.__tsCbs = [];
+      cbs.forEach(function (f) { f(); });
+    };
+    var s = document.createElement('script');
+    s.id = 'cf-turnstile-script';
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__onTurnstileLoad';
+    s.async = true;
+    s.defer = true;
+    document.head.appendChild(s);
+  }
+
+  // Puts the Turnstile check just above a form's submit button. Turnstile adds a
+  // hidden "cf-turnstile-response" input there, so FormData picks up the token.
+  function addTurnstile(formEl) {
+    if (!TURNSTILE_SITE_KEY || !formEl || formEl.querySelector('.cf-ts-slot')) return;
+    var slot = document.createElement('div');
+    slot.className = 'cf-ts-slot';
+    slot.style.margin = '18px 0 6px';
+    formEl.insertBefore(slot, formEl.querySelector('button[type="submit"]'));
+    loadTurnstile(function () {
+      formEl.__tsId = window.turnstile.render(slot, { sitekey: TURNSTILE_SITE_KEY, theme: 'auto' });
+    });
+  }
+
+  // Tokens are single-use: get a fresh one after each send.
+  window.resetTurnstile = function (formEl) {
+    if (formEl && formEl.__tsId !== undefined && window.turnstile) window.turnstile.reset(formEl.__tsId);
+  };
+
+  // True when the check is on but hasn't finished yet (shows a message).
+  window.turnstilePending = function (formEl, statusEl) {
+    if (!TURNSTILE_SITE_KEY || !formEl || !formEl.querySelector('.cf-ts-slot')) return false;
+    var tok = formEl.querySelector('[name="cf-turnstile-response"]');
+    if (tok && tok.value) return false;
+    if (statusEl) {
+      statusEl.textContent = 'One moment, the security check is finishing. Please press Send again.';
+      statusEl.style.color = '#e07070';
+      statusEl.style.display = 'block';
+    }
+    return true;
+  };
+
   var justOpened = false;
   var qmOpenedAt = 0; // when the modal opened, to spot forms filled instantly by bots
 
   function openModal() {
     justOpened = true;
     qmOpenedAt = Date.now();
+    addTurnstile(form);
     modal.classList.add('open');
     document.body.style.overflow = 'hidden';
     if (!_gmapStarted) {
@@ -452,6 +506,7 @@
       return;
     }
     form.phone.style.borderColor = '';
+    if (window.turnstilePending(form, status)) return;
 
 
     submitBtn.textContent = 'Sending...';
@@ -482,10 +537,14 @@
       status.textContent = 'Something went wrong. Please call us at (615) 962-0401.';
       status.style.color = '#e07070';
     }
+    window.resetTurnstile(form);
     submitBtn.textContent = 'Send message';
     submitBtn.disabled = false;
     status.style.display = 'block';
   });
+
+  // Contact form on the About page posts to the same function, so it gets the check too.
+  addTurnstile(document.getElementById('contact-form'));
   // ── Mobile drawer: service icons + footer ──────────────────────────────
   var navLinks = document.querySelector('.nav-links');
   if (navLinks) {

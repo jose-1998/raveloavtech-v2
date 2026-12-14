@@ -117,6 +117,39 @@ exports.handler = async function (event) {
     };
   }
 
+  // ── Cloudflare Turnstile — on only when TURNSTILE_SECRET_KEY is set in Netlify.
+  //    A missing or failed check gets a 400 so a real person sees the error
+  //    message (with the phone number). If Cloudflare can't be reached, the
+  //    request is let through so no real lead is lost.
+  const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY;
+  if (TURNSTILE_SECRET) {
+    const tsReject = (reason) => {
+      console.warn(`send-quote: Turnstile rejected (${reason}) from ${emailNorm || 'unknown'}`);
+      return {
+        statusCode: 400,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: JSON.stringify({ error: 'Security check failed. Please try again.' }),
+      };
+    };
+    const token = String(data['cf-turnstile-response'] || '');
+    if (!token) return tsReject('missing-token');
+    try {
+      const h = event.headers || {};
+      const ip = h['x-nf-client-connection-ip'] || h['client-ip'] || '';
+      const params = { secret: TURNSTILE_SECRET, response: token };
+      if (ip) params.remoteip = ip;
+      const vr = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(params).toString(),
+      });
+      const v = await vr.json();
+      if (!v.success) return tsReject((v['error-codes'] || []).join(',') || 'failed');
+    } catch (err) {
+      console.warn('send-quote: Turnstile check unavailable, letting it through:', err.message);
+    }
+  }
+
   async function sendEmail(payload) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',

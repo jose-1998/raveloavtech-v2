@@ -300,6 +300,7 @@
   if (form) {
     form.addEventListener('submit', async function(e) {
       e.preventDefault();
+      if (window.turnstilePending && window.turnstilePending(form, status)) return;
       submitBtn.textContent = 'Sending...';
       submitBtn.disabled = true;
       status.style.display = 'none';
@@ -322,6 +323,7 @@
         status.textContent = 'Something went wrong. Please call us at (615) 962-0401.';
         status.style.color = '#e07070';
       }
+      if (window.resetTurnstile) window.resetTurnstile(form);
       submitBtn.textContent = 'Send message';
       submitBtn.disabled = false;
       status.style.display = 'block';
@@ -329,7 +331,7 @@
   }
 </script>
 
-<script src="/quote-modal.js" defer></script>
+<script src="/quote-modal.js?v=20261214" defer></script>
 </body>
 </html>
 
